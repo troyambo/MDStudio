@@ -174,3 +174,46 @@ class TestDynamicBonds(unittest.TestCase):
             np.testing.assert_allclose(end.particles.positions[:,2]-first[:,2],1,atol=1e-5)
             self.assertIsNone(end.particles.bonds)
             np.testing.assert_allclose(p.compute(0).particles.positions,first)
+
+class TestAnalysisScope(unittest.TestCase):
+    def test_hidden_particles_deleted_before_analysis_and_reversible(self):
+        from engine import analysis_scope,PARTICLE_INDEX
+        top=load_local(D/'demo.top')
+        p=build_pipeline(D/'demo.gro',D/'demo.xtc',top)
+        mask=np.array([False]*6+[True]*3)
+        p.modifiers.append(analysis_scope(mask,(),True))
+        p.modifiers.append(make_modifier('Construct surface',{'radius':5.,'smoothing_level':0,'only_selected':True}))
+        for frame in (0,2):
+            d=p.compute(frame)
+            self.assertEqual(d.particles.count,6)
+            np.testing.assert_array_equal(d.particles['Selection'],np.ones(6))
+            self.assertEqual(d.particles.bonds.count,4)
+            self.assertTrue(d.surfaces)
+        del p.modifiers[-1]
+        p.modifiers.append(make_modifier('Select by expression',{'expression':'ParticleType == 1'}))
+        d=p.compute(2)
+        np.testing.assert_array_equal(d.particles['Selection'],[1,0,0,1,0,0])
+        p.modifiers[-2]=analysis_scope(mask,((2,2),),True)
+        d=p.compute(2)
+        np.testing.assert_array_equal(d.particles[PARTICLE_INDEX],[3,4,5])
+        self.assertEqual(d.particles.bonds.count,2)
+        p.modifiers[-2]=analysis_scope(mask,(),False)
+        self.assertEqual(p.compute(0).particles.count,9)
+
+class TestParticleTransparency(unittest.TestCase):
+    def test_per_type_transparency_and_modifier_override(self):
+        from engine import display_groups, FF_MODE
+        top=load_local(D/'demo.top')
+        groups=display_groups(gro_names(D/'demo.gro'),top)
+        p=build_pipeline(D/'demo.gro',D/'demo.xtc',top,groups=groups)
+        def set_transparency(frame,data):
+            data.particles_.create_property('Transparency',data=np.full(data.particles.count,.2))
+        p.modifiers.append(set_transparency)
+        styles={1:((1.,0.,0.),2.,.75),2:((0.,1.,0.),2.,0.)}
+        p.modifiers.append(style_function(styles,.9,False,False,display_property=groups[FF_MODE]['property'],modifier_colors=True))
+        for frame in (0,2):
+            d=p.compute(frame)
+            np.testing.assert_allclose(d.particles['Transparency'],[.75,0,.2,.75,0,.2,.2,.2,.2],atol=1e-6)
+            self.assertEqual(d.particles.count,9)
+        p.modifiers[-1]=style_function({1:((1.,0.,0.),2.,1.)},.9,False,False)
+        np.testing.assert_allclose(p.compute(2).particles['Transparency'],[1,.2,.2,1,.2,.2,.2,.2,.2])

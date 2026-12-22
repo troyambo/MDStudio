@@ -1,10 +1,15 @@
+MDStudio 0.13.3 – test report
+OVITO 3.17.2, PySide6-Essentials 6.12.1, Python 3.12, Linux offscreen.
+Transparency tested via real OVITO particle properties, snapshot and render-job reconstruction. Actual Windows/Vulkan rendering not verified (no Vulkan driver in test environment).
+
 test_background_download_keeps_scene_until_explicit_update (test_controller.TestController.test_background_download_keeps_scene_until_explicit_update) ... ok
 test_cancel_candidate_modifier_retains_scene (test_controller.TestController.test_cancel_candidate_modifier_retains_scene) ... ok
+test_color_dialog_transparency_and_style_profiles (test_controller.TestController.test_color_dialog_transparency_and_style_profiles) ... ok
 test_completed_cache_offers_resume (test_controller.TestController.test_completed_cache_offers_resume) ... ok
 test_cross_mode_visibility_and_mixed_group (test_controller.TestController.test_cross_mode_visibility_and_mixed_group) ... ok
 test_default_molecule_color_and_filter (test_controller.TestController.test_default_molecule_color_and_filter) ... ok
 test_failed_first_auto_import_keeps_manual_retry_available (test_controller.TestController.test_failed_first_auto_import_keeps_manual_retry_available) ... ok
-test_frame_seek_without_explicit_pipeline_compute (test_controller.TestController.test_frame_seek_without_explicit_pipeline_compute) ... ok
+test_frame_seek_publishes_only_complete_snapshot (test_controller.TestController.test_frame_seek_publishes_only_complete_snapshot) ... ok
 test_hide_all_detaches_and_skips_render (test_controller.TestController.test_hide_all_detaches_and_skips_render) ... ok
 test_hide_all_pauses_live_indexing (test_controller.TestController.test_hide_all_pauses_live_indexing) ... ok
 test_load_separately_and_preserve (test_controller.TestController.test_load_separately_and_preserve) ... ok
@@ -24,6 +29,8 @@ test_resume_reuses_same_cache_without_deleting (test_controller.TestController.t
 test_scene_lock_released_after_import_error (test_controller.TestController.test_scene_lock_released_after_import_error) ... ok
 test_stop_download_button_cancels_real_worker_and_preserves_checkpoint (test_controller.TestController.test_stop_download_button_cancels_real_worker_and_preserves_checkpoint) ... ok
 test_switch_appearance_modes_keep_per_mode_styles (test_controller.TestController.test_switch_appearance_modes_keep_per_mode_styles) ... ok
+test_visible_analysis_and_expression_and_smoothing_snapshot (test_controller.TestController.test_visible_analysis_and_expression_and_smoothing_snapshot) ... ok
+test_hidden_particles_deleted_before_analysis_and_reversible (test_engine.TestAnalysisScope.test_hidden_particles_deleted_before_analysis_and_reversible) ... ok
 test_groups_and_style_per_bead (test_engine.TestBeadGroups.test_groups_and_style_per_bead) ... ok
 test_reuse_trajectory (test_engine.TestBeadGroups.test_reuse_trajectory) ... ok
 test_long_trajectory_direct_random_access (test_engine.TestDynamicBonds.test_long_trajectory_direct_random_access) ... ok
@@ -38,6 +45,7 @@ test_all_modifiers (test_engine.TestOVITO.test_all_modifiers) ... ok
 test_render_classes (test_engine.TestOVITO.test_render_classes) ... ok
 test_style (test_engine.TestOVITO.test_style) ... ok
 test_trajectory (test_engine.TestOVITO.test_trajectory) ... ok
+test_per_type_transparency_and_modifier_override (test_engine.TestParticleTransparency.test_per_type_transparency_and_modifier_override) ... ok
 test_composition (test_engine.TestTopology.test_composition) ... ok
 test_macros (test_engine.TestTopology.test_macros) ... ok
 test_max (test_engine.TestTopology.test_max) ... ok
@@ -66,11 +74,6 @@ test_resume_only_suffix_and_check_identity (test_stream.TestStream.test_resume_o
 test_truncated_and_wrong_atom_count (test_stream.TestStream.test_truncated_and_wrong_atom_count) ... ok
 
 ----------------------------------------------------------------------
-Ran 62 tests in 3.261s
+Ran 66 tests in 5.247s
 
 OK
-Installed. Launch MDStudio from the application menu or run ./run.sh
-
-Clean Linux installation in a fresh Python 3.12 virtual environment: succeeded.
-62 tests passed; freedesktop menu entry validated with desktop-file-validate.
-Windows shortcut creation and native GPU viewport not tested in this environment.

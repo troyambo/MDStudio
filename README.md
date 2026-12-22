@@ -20,8 +20,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/troyambo/MDStudio/releases/download/v0.13.1/MDStudio-0.13.1-Windows.zip"><img src="assets/download-windows.svg" width="245" alt="Download MDStudio for Windows 10 / 11 (ZIP)"></a>
-  <a href="https://github.com/troyambo/MDStudio/releases/download/v0.13.1/MDStudio-0.13.1-Linux.tar.gz"><img src="assets/download-linux.svg" width="245" alt="Download MDStudio for Linux (TAR.GZ)"></a>
+  <a href="https://github.com/troyambo/MDStudio/releases/download/v0.13.3/MDStudio-0.13.3-Windows.zip"><img src="assets/download-windows.svg" width="245" alt="Download MDStudio for Windows 10 / 11 (ZIP)"></a>
+  <a href="https://github.com/troyambo/MDStudio/releases/download/v0.13.3/MDStudio-0.13.3-Linux.tar.gz"><img src="assets/download-linux.svg" width="245" alt="Download MDStudio for Linux (TAR.GZ)"></a>
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
   <a href="docs/USER_GUIDE.ru.md">Русская инструкция</a>
 </p>
 
-<p align="center"><sub>Version 0.13.1 · Python 3.12 (64-bit) and internet access required for installation.</sub></p>
+<p align="center"><sub>Version 0.13.3 · Python 3.12 (64-bit) and internet access required for installation.</sub></p>
 
 ## Features
 
@@ -40,7 +40,7 @@
 - SFTP imports using your existing SSH key/agent, with host-key verification, progressive XTC loading, cancellation and resumption, including growing trajectories.
 - PNG rendering and GIF/MP4 export; available renderers include Tachyon, OSPRay, Standard and VisRTX (hardware/driver dependent).
 
-**Status:** research prototype, version 0.13.1. Native graphics, performance and renderer availability depend on the operating system and GPU. GROMACS topology support covers common molecular models; complex preprocessor expressions and special interactions may require an externally processed topology. Always verify that GRO and XTC have identical particle order.
+**Status:** research prototype, version 0.13.3. Native graphics, performance and renderer availability depend on the operating system and GPU. GROMACS topology support covers common molecular models; complex preprocessor expressions and special interactions may require an externally processed topology. Always verify that GRO and XTC have identical particle order.
 
 ![MDStudio Interface](assets/MDS_Interface.png)
 
@@ -51,7 +51,7 @@ Requirements: 64-bit Python 3.12, a supported desktop environment and GPU driver
 ### Windows 10 / 11 (x64)
 
 1. Install [Python 3.12 for Windows](https://www.python.org/downloads/windows/) (64-bit, enable the Python launcher).
-2. [Download the Windows ZIP](https://github.com/troyambo/MDStudio/releases/download/v0.13.1/MDStudio-0.13.1-Windows.zip) or clone the repository. Extract into a **permanent writable folder**; do not run scripts inside a ZIP.
+2. [Download the Windows ZIP](https://github.com/troyambo/MDStudio/releases/download/v0.13.3/MDStudio-0.13.3-Windows.zip) or clone the repository. Extract into a **permanent writable folder**; do not run scripts inside a ZIP.
 3. Double-click **`install.bat`**. It installs the dependencies, runs tests, and creates **MDStudio** shortcuts on your desktop and in the Start menu.
 4. Start MDStudio from its icon. Alternatively, double-click `run.bat`.
 
@@ -74,7 +74,7 @@ sudo apt update
 sudo apt install python3.12 python3.12-venv libxcb-cursor0 libgl1 libvulkan1
 ```
 
-[Download the Linux archive](https://github.com/troyambo/MDStudio/releases/download/v0.13.1/MDStudio-0.13.1-Linux.tar.gz) or clone the repository. Extract into a **permanent writable folder**, then from that folder:
+[Download the Linux archive](https://github.com/troyambo/MDStudio/releases/download/v0.13.3/MDStudio-0.13.3-Linux.tar.gz) or clone the repository. Extract into a **permanent writable folder**, then from that folder:
 
 ```bash
 chmod +x install.sh run.sh

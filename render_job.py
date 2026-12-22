@@ -22,7 +22,7 @@ def write_job(directory,config,topology,mask):
 def build_job(directory):
     import numpy as np
     from topology import Topology,gro_names
-    from engine import build_pipeline,display_groups,style_function,make_modifier
+    from engine import build_pipeline,display_groups,style_function,make_modifier,analysis_scope
     from ovito.vis import Viewport
     directory=Path(directory)
     config=json.loads((directory/'job.json').read_text(encoding='utf-8'))
@@ -30,8 +30,9 @@ def build_job(directory):
         top=Topology(arrays['names'].tolist(),arrays['types'].tolist(),arrays['molecule_ids'],arrays['pairs'],arrays['qualified_names'].tolist(),arrays['molecule_types'].tolist()) if config['has_topology'] else None
         mask=arrays['mask']
     labels=gro_names(config['gro']);groups=display_groups(labels,top)
-    opts=config['style'];styles={int(k):(tuple(v[0]),v[1]) for k,v in config['styles'].items()}
+    opts=config['style'];styles={int(k):(tuple(v[0]),*v[1:]) for k,v in config['styles'].items()}
     pipe=build_pipeline(config['gro'],config['xtc'],top,labels,groups,topology_bonds=opts['show_bonds'],smooth_window=config.get('smooth_window'))
+    pipe.modifiers.append(analysis_scope(mask,opts.get('molecule_spans',()),config.get('visible_analysis',False)))
     for entry in config['modifiers']:
         obj=make_modifier(entry['name'],entry['params']);obj.enabled=entry['enabled'];pipe.modifiers.append(obj)
     pipe.modifiers.append(style_function(styles,display_property=groups[config['group_mode']]['property'],particle_hidden=mask,**opts))

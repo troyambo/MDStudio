@@ -132,6 +132,51 @@ def build_pipeline(gro, xtc=None, topology=None, gro_labels=None, groups=None, p
         pipe.modifiers.append(stage)
     return pipe
 
+def analysis_scope(particle_hidden=None, molecule_spans=(), enabled=True):
+    """An independent, reversible filter on the analysis pipeline, not the source.
+    It runs after topology/trajectory stages and BEFORE every user modifier.
+    OVITO remaps bonds and references when deleting particle elements.
+    """
+    mask=np.asarray(particle_hidden,dtype=bool).copy() if particle_hidden is not None else None
+    spans=tuple(tuple(span) for span in molecule_spans)
+    def apply(frame,data):
+        if not enabled or data.particles is None:return
+        p=data.particles_
+        hidden=np.zeros(p.count,dtype=bool)
+        if mask is not None and mask.size:
+            hidden |= mask[np.asarray(p[PARTICLE_INDEX])]
+        if spans:
+            hidden |= ~molecule_mask(np.asarray(p[MOLECULE_INDEX]),spans)
+        if 'Hidden' in p:hidden |= np.asarray(p['Hidden'])!=0
+        if np.any(hidden):p.delete_elements(hidden)
+        # Seed selection; a subsequent expression/invert/clear modifier can replace it.
+        p.create_property('Selection',data=np.ones(p.count,dtype=np.int32))
+    return apply
+
+def viewport_data(data, auto_selection=False):
+    """Suppress only the automatic selection tint in the display copy.
+    The real analysis output (including Selection) is preserved.
+    """
+    if auto_selection and data.particles is not None and 'Selection' in data.particles:
+        data=data.clone()
+        del data.particles_['Selection']
+    return data
+
+def style_values(style):
+    """Read legacy (RGB, radius) and new (RGB, radius, transparency) styles.
+    OVITO transparency runs from 0 (opaque) to 1 (invisible).
+    """
+    return tuple(style[0]),float(style[1]),float(np.clip(style[2],0.,1.)) if len(style)>2 else 0.
+
+def apply_group_transparency(p,indices,lookup):
+    values=lookup[indices]
+    explicit=np.isfinite(values)
+    if not np.any(explicit):return
+    # Unconfigured groups retain any Transparency provided by an analysis modifier.
+    result=np.array(p['Transparency'],copy=True) if 'Transparency' in p else np.zeros(p.count,dtype=np.float32)
+    result[explicit]=values[explicit]
+    p.create_property('Transparency',data=result)
+
 def style_function(styles, bond_width, show_bonds, show_cell, hidden_types=(), display_property=None, modifier_colors=False, molecule_spans=(), color_by_molecule=False, particle_hidden=None, bond_limit=None, show_periodic=False):
     styles=dict(styles); hidden_types=tuple(hidden_types)
     mask=np.asarray(particle_hidden,dtype=bool).copy() if particle_hidden is not None and np.any(particle_hidden) else None
@@ -140,7 +185,12 @@ def style_function(styles, bond_width, show_bonds, show_cell, hidden_types=(), d
         maximum=max(styles)
         colors=np.full((maximum+1,3),.65,dtype=np.float32)
         radii=np.full(maximum+1,2.3,dtype=np.float32)
-        for i,(color,radius) in styles.items():colors[i]=color;radii[i]=radius
+        transparency=np.full(maximum+1,np.nan,dtype=np.float32)
+        for i,entry in styles.items():
+            color,radius,t=style_values(entry)
+            colors[i]=color;radii[i]=radius
+            if len(entry)>2:transparency[i]=t
+        explicit_transparency=bool(np.isfinite(transparency).any())
     def apply(frame,data):
         if data.particles is not None:
             p=data.particles_
@@ -159,16 +209,25 @@ def style_function(styles, bond_width, show_bonds, show_cell, hidden_types=(), d
                     safe=idx if len(idx)==0 or (idx.min()>=0 and idx.max()<=maximum) else np.where((idx>=0)&(idx<=maximum),idx,0)
                     if not modifier_colors or 'Color' not in p:p.create_property('Color',data=colors[safe])
                     p.create_property('Radius',data=radii[safe])
+                    if explicit_transparency:apply_group_transparency(p,safe,transparency)
                 if hidden_types:
                     hidden=np.isin(idx,hidden_types)
                     if 'Hidden' in p:hidden |= np.asarray(p['Hidden'])!=0
                     p.create_property('Hidden',data=hidden.astype(np.int32))
             elif p.particle_types is not None:
                 t=p.particle_types_
-                for i,(color,radius) in styles.items():
+                for i,entry in styles.items():
+                    color,radius,_=style_values(entry)
                     if i not in {typ.id for typ in t.types}: continue
                     typ=t.type_by_id_(i)
                     if typ is not None: typ.color=color; typ.radius=radius
+                # Legacy callers without a display property still support transparency.
+                explicit={i:style_values(entry)[2] for i,entry in styles.items() if len(entry)>2}
+                if explicit:
+                    indices=np.asarray(p.particle_types)
+                    result=np.array(p['Transparency'],copy=True) if 'Transparency' in p else np.zeros(p.count,dtype=np.float32)
+                    for i,t in explicit.items():result[indices==i]=t
+                    p.create_property('Transparency',data=result)
                 if hidden_types:
                     hidden=np.isin(p.particle_types,hidden_types)
                     if 'Hidden' in p: hidden |= np.asarray(p['Hidden'])!=0

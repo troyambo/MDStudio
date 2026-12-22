@@ -8,8 +8,9 @@ import ovito
 from ovito.vis import Viewport
 from ovito.modifiers import SmoothTrajectoryModifier
 from ovito.gui import create_qwidget
+from ovito.pipeline import Pipeline, StaticSource
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as Q
-from engine import build_pipeline, style_function, SPECS, make_modifier, renderers, renderer, display_groups, default_styles, GRO_MODE, FF_MODE, MOL_MODE, GRO_RES_MODE, TOP_MOL_MODE, parse_molecule_ids
+from engine import build_pipeline, analysis_scope, viewport_data, style_function, SPECS, make_modifier, renderers, renderer, display_groups, default_styles, GRO_MODE, FF_MODE, MOL_MODE, GRO_RES_MODE, TOP_MOL_MODE, parse_molecule_ids, molecule_mask, style_values
 from topology import load_local, gro_names, gro_count
 from recovery import RecoveryCache, write_manifest, read_manifest, read_legacy_chunks
 from render_job import write_job, run_child
@@ -65,8 +66,8 @@ class RemoteWorker(C.QThread):
 
 class Studio(Q.QMainWindow):
     def __init__(self,settings=None):
-        super().__init__(); self.setWindowTitle('MDStudio 0.13.1 · Molecular dynamics'); self.resize(1450,850)
-        self.pipe=None; self.base=0; self.styles={}; self.mods=[]; self.caches={}; self.worker=None
+        super().__init__(); self.setWindowTitle('MDStudio 0.13.3 · Molecular dynamics'); self.resize(1450,850)
+        self.pipe=None; self.display_pipe=None; self.displayed_frame=0; self.base=0; self.styles={}; self.mods=[]; self.caches={}; self.worker=None
         self.hidden=set();self.partial_hidden=set();self.particle_hidden=np.zeros(0,dtype=bool);self.type_names={};self.group_mode=GRO_RES_MODE;self.molecule_spans=();self.molecule_max=0;self.groups={};self.group_profiles={};self.gro_labels=None;self.sftp_session=SFTPSession();self.confirmed_includes={};self.settings=settings if settings is not None else C.QSettings('MDStudio','MDStudio')
         self.ssh={k:self.settings.value('ssh/'+k,default) for k,default in [('host',''),('user',''),('port','22')]}
         self.top_options={k:self.settings.value('top/'+k,default) for k,default in [('includes',''),('defines',''),('copies','1')]}
@@ -106,8 +107,11 @@ class Studio(Q.QMainWindow):
         self.group_combo=Q.QComboBox();self.group_combo.addItem(GRO_RES_MODE)
         self.group_combo.currentTextChanged.connect(self.guard(self.change_group));ll.addWidget(self.group_combo)
         self.group_hint=Q.QLabel('Visibility persists across coloring modes. Mixed groups show a dash.');self.group_hint.setWordWrap(True);self.group_hint.setStyleSheet('color:#666666;font-size:11px;');ll.addWidget(self.group_hint)
+        self.visible_analysis=Q.QCheckBox('Analyze visible particles only');self.visible_analysis.setChecked(True)
+        self.visible_analysis.setToolTip('Exclude unchecked types and filtered molecule IDs from every analysis modifier. All remaining particles start selected; Select by expression can refine the selection. Uncheck to keep hidden particles in analysis.')
+        self.visible_analysis.toggled.connect(self.queue_style);ll.addWidget(self.visible_analysis)
         self.modifier_colors=Q.QCheckBox('Use modifier colors when available');self.modifier_colors.toggled.connect(self.queue_style);ll.addWidget(self.modifier_colors)
-        self.table=Q.QTableWidget(0,4);self.table.setHorizontalHeaderLabels(['Show','Type','Color','Radius (Å)'])
+        self.table=Q.QTableWidget(0,4);self.table.setHorizontalHeaderLabels(['Show','Type','Color / α','Radius (Å)'])
         self.table.horizontalHeader().setSectionResizeMode(Q.QHeaderView.ResizeMode.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(0,Q.QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(2,Q.QHeaderView.ResizeMode.Fixed);self.table.setColumnWidth(2,54)
@@ -151,7 +155,7 @@ class Studio(Q.QMainWindow):
         loading=Q.QHBoxLayout();self.downloaded_label=Q.QLabel('');loading.addWidget(self.downloaded_label,1)
         self.update_frames_button=button('Load new frames',self.guard(self.update_frames));self.update_frames_button.setEnabled(False);loading.addWidget(self.update_frames_button)
         self.live_updates=Q.QCheckBox('Live updates');self.live_updates.setToolTip('Automatically index new downloaded blocks (may briefly pause the viewport). Off: keep the current scene untouched.');self.live_updates.toggled.connect(self.live_changed);loading.addWidget(self.live_updates);ml.addLayout(loading)
-        self.timer=C.QTimer(self);self.timer.setInterval(round(1000/self.play_fps.value()));self.timer.timeout.connect(self.advance)
+        self.timer=C.QTimer(self);self.timer.setTimerType(C.Qt.TimerType.PreciseTimer);self.timer.setInterval(round(1000/self.play_fps.value()));self.timer.timeout.connect(self.advance)
         self.play_fps.valueChanged.connect(self.playback_settings);self.play_stride.valueChanged.connect(self.playback_settings)
         self.smooth.toggled.connect(self.guard(self.change_smoothing));self.smooth_count.valueChanged.connect(self.guard(self.change_smoothing))
         split.addWidget(middle)
@@ -637,6 +641,39 @@ class Studio(Q.QMainWindow):
     def visual_style(self,styles=None,mask=None,group=None,spans=None,color_by_id=None,show_bonds=None):
         group=group or self.groups[self.group_mode]
         return style_function(self.styles if styles is None else styles,self.width.value(),self.bonds.isChecked() if show_bonds is None else show_bonds,self.cell.isChecked(),(),group['property'],self.modifier_colors.isChecked(),self.molecule_spans if spans is None else spans,self.id_color.isChecked() if color_by_id is None else color_by_id,particle_hidden=self.particle_hidden if mask is None else mask,bond_limit=self.bond_limit.value(),show_periodic=self.periodic_bonds.isChecked())
+    def scope_options(self,mask=None,spans=None):
+        return self.visible_analysis.isChecked(),(self.particle_hidden if mask is None else mask).copy(),tuple(self.molecule_spans if spans is None else spans)
+    def all_particles_hidden(self,mask=None,spans=None,ids=None):
+        mask=self.particle_hidden if mask is None else mask
+        spans=self.molecule_spans if spans is None else spans
+        if not mask.size:return False
+        if mask.all():return True
+        if not spans:return False
+        if ids is None:ids=self.top.molecule_ids if self.top is not None else self.gro_labels.residue_ids
+        return not np.any((~mask)&molecule_mask(np.asarray(ids),spans))
+    def make_scope(self,options):
+        enabled,mask,spans=options
+        return analysis_scope(mask,spans,enabled)
+    def automatic_selection(self,mods=None):
+        # Keep explicit selection highlights, but never tint every visible atom red.
+        return self.visible_analysis.isChecked() and not any(
+            e['obj'].enabled and e['name'] in ('Select by expression','Invert selection','Clear selection')
+            for e in (self.mods if mods is None else mods))
+    def detach_snapshot(self):
+        if self.display_pipe is not None:
+            self.display_pipe.remove_from_scene();self.display_pipe=None
+    def publish_snapshot(self,data,frame):
+        # The viewport never receives the GRO or any intermediate trajectory stage.
+        # Keep the previous complete frame on screen while the next one computes.
+        data=viewport_data(data,self.automatic_selection())
+        if self.display_pipe is None:
+            self.display_pipe=Pipeline(source=StaticSource(data=data))
+            self.display_pipe.preliminary_updates=False
+            self.display_pipe.add_to_scene()
+        else:
+            self.display_pipe.source.data=data
+        self.displayed_frame=frame
+        self.view.update()
     @scene_operation
     def load(self,gro,xtc,top,preserve=False):
         started=time.perf_counter()
@@ -659,6 +696,8 @@ class Studio(Q.QMainWindow):
         show_bonds=self.bonds.isChecked() if preserve else False
         p=build_pipeline(gro,xtc,top,gro_labels=labels,groups=groups,previous=self.pipe if preserve else None,reuse_trajectory=preserve and xtc==self.xtc,topology_bonds=show_bonds,smooth_window=self.smooth_window())
         base=len(p.modifiers)
+        scope_options=self.scope_options(mask,spans)
+        p.modifiers.append(self.make_scope(scope_options))
         mods=[]
         if preserve:
             for entry in self.mods:
@@ -666,12 +705,11 @@ class Studio(Q.QMainWindow):
                 mods.append(dict(name=entry['name'],params=entry['params'],obj=obj));p.modifiers.append(obj)
         style=self.visual_style(styles,mask,groups[mode],spans,color_ids,show_bonds)
         p.modifiers.append(style);frame=min(self.slider.value(),p.num_frames-1) if preserve else 0
-        hide=bool(mask.size and mask.all())
-        if not hide:p.compute(frame)
+        hide=self.all_particles_hidden(mask,spans,molecule_ids)
+        data=None if hide else p.compute(frame)
         self.style_timer.stop();self.timer.stop();self.play.setText('▶')
-        if self.pipe:self.pipe.remove_from_scene()
         self.bonds.blockSignals(True);self.bonds.setChecked(show_bonds);self.bonds.blockSignals(False)
-        self.pipe=p;self.gro=gro;self.xtc=xtc;self.top=top;self.base=base;self.mods=mods
+        self.pipe=p;self.gro=gro;self.xtc=xtc;self.top=top;self.base=base;self.mods=mods;self.scope_state=scope_options
         self.gro_labels=labels;self.groups=groups;self.group_mode=mode;self.group_profiles=profiles;self.molecule_spans=spans;self.molecule_max=molecule_max
         self.id_color.blockSignals(True);self.id_color.setChecked(color_ids);self.id_color.blockSignals(False)
         if not same_ids:self.id_field.clear()
@@ -680,22 +718,23 @@ class Studio(Q.QMainWindow):
         self.group_combo.blockSignals(True);self.group_combo.clear();self.group_combo.addItems(groups);self.group_combo.setCurrentText(mode);self.group_combo.blockSignals(False)
         self.refresh_list();self.populate_types()
         self.scene_hidden=hide
-        if not hide:p.add_to_scene()
+        if hide:self.detach_snapshot();self.displayed_frame=frame
+        else:self.publish_snapshot(data,frame)
         self.slider.blockSignals(True);self.slider.setRange(0,max(0,p.num_frames-1));self.slider.setValue(frame);self.slider.blockSignals(False)
         self.frame_number.blockSignals(True);self.frame_number.setRange(0,self.slider.maximum());self.frame_number.setValue(frame);self.frame_number.blockSignals(False)
-        if not hide:ovito.scene.anim.current_frame=frame
         self.frame_label.setText(f'{frame} / {self.slider.maximum()}');self.view.update()
         self.info.setText(f'{Path(gro).name} · {len(labels):,} particles\n{p.num_frames:,} frames · '+(f'{len(top.pairs):,} bonds' if top else 'No topology'))
         if not preserve:self.camera(None)
         self.statusBar().showMessage(f'Loaded {Path(gro).name} · local setup {time.perf_counter()-started:.2f} s')
     def populate_types(self):
         self.table.blockSignals(True);self.table.setRowCount(0)
-        for i,(color,radius) in self.styles.items():
+        for i,entry in self.styles.items():
+            color,radius,transparency=style_values(entry)
             r=self.table.rowCount();self.table.insertRow(r)
             check=Q.QTableWidgetItem();check.setData(C.Qt.ItemDataRole.UserRole,i);check.setFlags(C.Qt.ItemFlag.ItemIsEnabled|C.Qt.ItemFlag.ItemIsUserCheckable)
             check.setCheckState(self.check_state(i));check.setToolTip("Unchecked: hidden; dash: partly hidden; checked: visible. Click to change the entire group.");self.table.setItem(r,0,check)
             name=Q.QTableWidgetItem(self.type_names[i]);name.setToolTip(self.type_names[i]+f' · display group {i}');self.table.setItem(r,1,name)
-            b=button('',self.guard(partial(self.choose_color,i)));b.setMinimumHeight(20);b.setToolTip('Change bead color');self.table.setCellWidget(r,2,b);self.paint(b,color)
+            b=button('',self.guard(partial(self.choose_color,i)));b.setMinimumHeight(20);self.table.setCellWidget(r,2,b);self.paint(b,color,transparency)
             spin=Q.QDoubleSpinBox();spin.setRange(.01,99);spin.setDecimals(2);spin.setValue(radius);spin.valueChanged.connect(partial(self.radius_changed,i));self.table.setCellWidget(r,3,spin)
         self.table.blockSignals(False)
     def visibility_changed(self,item):
@@ -713,12 +752,26 @@ class Studio(Q.QMainWindow):
         self.table.blockSignals(True)
         for r in range(self.table.rowCount()):self.table.item(r,0).setCheckState(self.check_state(self.table.item(r,0).data(C.Qt.ItemDataRole.UserRole)))
         self.table.blockSignals(False);self.style_timer.stop();self.apply_style()
-    def paint(self,b,color):b.setStyleSheet('background:'+G.QColor.fromRgbF(*color).name()+';border:1px solid #b4b4b4;')
+    def paint(self,b,color,transparency=0.):
+        # Show transparency composited over the white table background; tooltip is exact.
+        rgb=[round(255*(c*(1-transparency)+transparency)) for c in color]
+        b.setStyleSheet(f'background:rgb({rgb[0]},{rgb[1]},{rgb[2]});border:1px solid #b4b4b4;')
+        b.setText(f'{round(transparency*100)}%' if transparency>0 else '')
+        b.setToolTip(f'Change color and transparency · {transparency*100:.1f}% transparent')
     def choose_color(self,i):
-        col=Q.QColorDialog.getColor(G.QColor.fromRgbF(*self.styles[i][0]),self)
+        color,radius,transparency=style_values(self.styles[i])
+        options=Q.QColorDialog.ColorDialogOption.ShowAlphaChannel|Q.QColorDialog.ColorDialogOption.DontUseNativeDialog
+        col=Q.QColorDialog.getColor(G.QColor.fromRgbF(*color,1-transparency),self,
+            'Particle color and opacity (Alpha: 255 opaque, 0 transparent)',options)
         if col.isValid():
-            self.styles[i]=(col.getRgbF()[:3],self.styles[i][1]);self.paint(next(self.table.cellWidget(r,2) for r in range(self.table.rowCount()) if self.table.item(r,0).data(C.Qt.ItemDataRole.UserRole)==i),self.styles[i][0]);self.queue_style()
-    def radius_changed(self,i,val):self.styles[i]=(self.styles[i][0],val);self.queue_style()
+            r,g,b,alpha=col.getRgbF()
+            self.styles[i]=((r,g,b),radius,1-alpha)
+            swatch=next(self.table.cellWidget(row,2) for row in range(self.table.rowCount()) if self.table.item(row,0).data(C.Qt.ItemDataRole.UserRole)==i)
+            self.paint(swatch,(r,g,b),1-alpha);self.queue_style()
+    def radius_changed(self,i,val):
+        entry=self.styles[i]
+        self.styles[i]=(entry[0],val,*entry[2:])
+        self.queue_style()
     def apply_id_filter(self):
         self.require()
         spans=parse_molecule_ids(self.id_field.text(),self.molecule_max)
@@ -735,8 +788,12 @@ class Studio(Q.QMainWindow):
     def apply_style(self):
         if not self.pipe:return
         self.save_group_profile();new=self.visual_style()
-        hide=bool(self.particle_hidden.size and self.particle_hidden.all())
+        hide=self.all_particles_hidden()
         old=self.pipe.modifiers[-1]
+        old_scope=self.pipe.modifiers[self.base]
+        opts=self.scope_options()
+        prior=self.scope_state
+        scope_changed=opts[0]!=prior[0] or opts[2]!=prior[2] or not np.array_equal(opts[1],prior[1])
         # Enable the separate topology stage only on demand; disabled means no bond allocation.
         stage=self.pipe.modifiers[self.base-1] if self.top is not None else None
         old_enabled=stage.enabled if stage is not None else None
@@ -744,18 +801,25 @@ class Studio(Q.QMainWindow):
         if stage is not None and stage.enabled!=enabled:stage.enabled=enabled
         # Only replace the appearance stage for color/radius changes.
         self.pipe.modifiers[-1]=new
+        if scope_changed:self.pipe.modifiers[self.base]=self.make_scope(opts)
         try:
             if hide:
-                self.pipe.remove_from_scene();self.scene_hidden=True
+                self.detach_snapshot();self.scene_hidden=True
             else:
-                self.pipe.compute(self.slider.value())
-                if self.scene_hidden:
-                    self.pipe.add_to_scene();self.scene_hidden=False;ovito.scene.anim.current_frame=self.slider.value()
+                data=self.pipe.compute(self.slider.value())
+                self.publish_snapshot(data,self.slider.value());self.scene_hidden=False
         except Exception:
             self.pipe.modifiers[-1]=old
+            if scope_changed:
+                self.pipe.modifiers[self.base]=old_scope
+                enabled,mask,spans=prior
+                self.particle_hidden=mask.copy();self.molecule_spans=spans
+                self.visible_analysis.blockSignals(True);self.visible_analysis.setChecked(enabled);self.visible_analysis.blockSignals(False)
+                self.sync_visibility();self.populate_types()
             if stage is not None:stage.enabled=old_enabled
             raise
-        self.style=new;self.view.update()
+        self.style=new;self.scope_state=opts;self.style_pending=False;self.view.update()
+        if self.render_dialog and self.render_dialog.isVisible() and self.render_invalidate:self.render_invalidate()
     def choose_background(self):
         color=Q.QColorDialog.getColor(G.QColor.fromRgbF(*self.bg),self,'Viewport and render background')
         if color.isValid():
@@ -789,14 +853,15 @@ class Studio(Q.QMainWindow):
         p=self.pipe
         old=list(p.modifiers)
         try:
-            while len(p.modifiers)>self.base:del p.modifiers[-1]
+            while len(p.modifiers)>self.base+1:del p.modifiers[-1]
             # Geometry modifiers apply before final visual controls (including bonds created by cutoff).
             for entry in self.mods:p.modifiers.append(entry['obj'])
             p.modifiers.append(self.style)
-            if validate:p.compute(self.slider.value())
+            if not self.scene_hidden:self.publish_snapshot(p.compute(self.slider.value()),self.slider.value())
+            elif validate:p.compute(self.slider.value())
         except Exception:
-            while len(p.modifiers)>self.base:del p.modifiers[-1]
-            for obj in old[self.base:]:p.modifiers.append(obj)
+            while len(p.modifiers)>self.base+1:del p.modifiers[-1]
+            for obj in old[self.base+1:]:p.modifiers.append(obj)
             raise
         self.view.update()
     def params(self,name,initial):
@@ -866,12 +931,25 @@ class Studio(Q.QMainWindow):
     @scene_operation
     def frame(self,n):
         if self.pipe is None:return
-        # Native viewport requests the selected frame itself. Avoid synchronous duplicate
-        # computation and the backlog of all intermediate positions while dragging.
-        if not self.scene_hidden:ovito.scene.anim.current_frame=n
+        old_frame=self.displayed_frame
+        # A nested Qt event loop cannot advance the timer during this computation.
+        # Keep the last complete snapshot and only publish the final calculated frame.
+        controls=(self.slider,self.frame_number)
+        enabled=[w.isEnabled() for w in controls]
+        try:
+            for w in controls:w.setEnabled(False)
+            if not self.scene_hidden:self.publish_snapshot(self.pipe.compute(n),n)
+            else:self.displayed_frame=n
+        except Exception:
+            self.pause_playback()
+            self.slider.blockSignals(True);self.slider.setValue(old_frame);self.slider.blockSignals(False)
+            self.frame_number.blockSignals(True);self.frame_number.setValue(old_frame);self.frame_number.blockSignals(False)
+            self.frame_label.setText(f'{old_frame} / {self.slider.maximum()}')
+            raise
+        finally:
+            for w,on in zip(controls,enabled):w.setEnabled(on)
         self.frame_number.blockSignals(True);self.frame_number.setValue(n);self.frame_number.blockSignals(False)
         self.frame_label.setText(f'{n} / {self.slider.maximum()}')
-        if not self.scene_hidden:self.view.update()
     def pause_playback(self):
         self.timer.stop();self.play.setText('▶')
     def seek_number(self,n):
@@ -894,7 +972,7 @@ class Studio(Q.QMainWindow):
         old=(stage.enabled,stage.window_size)
         try:
             stage.window_size=self.smooth_count.value();stage.enabled=self.smooth.isChecked() and self.pipe.num_frames>1
-            if not self.scene_hidden:self.pipe.compute(self.slider.value())
+            if not self.scene_hidden:self.publish_snapshot(self.pipe.compute(self.slider.value()),self.slider.value())
             self.view.update()
         except Exception:
             stage.window_size=old[1];stage.enabled=old[0]
@@ -909,7 +987,9 @@ class Studio(Q.QMainWindow):
     def toggle_play(self):
         if self.operations_busy or self.slider.maximum()==0:return
         if self.timer.isActive():self.timer.stop();self.play.setText('▶')
-        else:self.timer.start();self.play.setText('Ⅱ')
+        else:
+            if self.style_timer.isActive() or self.style_pending:self.style_timer.stop();self.apply_style()
+            self.timer.start();self.play.setText('Ⅱ')
     @scene_operation
     def camera(self,direction):
         self.require()
@@ -925,7 +1005,8 @@ class Studio(Q.QMainWindow):
         self.require();data=self.pipe.compute(self.slider.value())
         n=data.particles.count if data.particles else 0
         b=data.particles.bonds.count if data.particles and data.particles.bonds else 0
-        txt=f'Particles: {n:,}\nBonds: {b:,}\n\n'+ '\n'.join(f'{k}: {v}' for k,v in data.attributes.items())
+        selected=int(np.count_nonzero(data.particles['Selection'])) if data.particles is not None and 'Selection' in data.particles else 0
+        txt=f'Particles: {n:,}\nSelected: {selected:,}\nBonds: {b:,}\n\n'+ '\n'.join(f'{k}: {v}' for k,v in data.attributes.items())
         txt+='\n\nData tables: '+', '.join(data.tables.keys())
         Q.QMessageBox.information(self,'Frame information',txt)
     def output_path(self,parent,stem,extension):
@@ -961,11 +1042,12 @@ class Studio(Q.QMainWindow):
         return None
     def render_config(self,engine,size,alpha,kind='image'):
         if self.operations_busy:raise RuntimeError('Wait for the current scene update to finish.')
+        if self.style_timer.isActive() or self.style_pending:self.style_timer.stop();self.apply_style()
         xtc=self.xtc
         if isinstance(xtc,(tuple,list)):xtc=[str(Path(x).resolve()) for x in xtc]
         elif xtc is not None:xtc=str(Path(xtc).resolve())
         return dict(kind=kind,gro=str(Path(self.gro).resolve()),xtc=xtc,renderer=engine,size=list(size),
-            alpha=bool(alpha),background=list(self.bg),blank_scene=bool(self.particle_hidden.size and self.particle_hidden.all()),frame=self.slider.value(),group_mode=self.group_mode,smooth_window=self.smooth_window(),
+            alpha=bool(alpha),background=list(self.bg),visible_analysis=self.visible_analysis.isChecked(),blank_scene=self.all_particles_hidden(),frame=self.slider.value(),group_mode=self.group_mode,smooth_window=self.smooth_window(),
             camera=dict(type=self.vp.type.name,tm=self.vp.camera_tm.tolist(),fov=self.vp.fov),
             styles=self.styles,modifiers=[dict(name=m['name'],params=m['params'],enabled=bool(m['obj'].enabled)) for m in self.mods],
             style=dict(bond_width=self.width.value(),show_bonds=self.bonds.isChecked(),show_cell=self.cell.isChecked(),
@@ -1074,7 +1156,7 @@ class Studio(Q.QMainWindow):
         if self.operations_busy:event.ignore();return
         if self.worker is not None and self.worker.isRunning():
             Q.QMessageBox.information(self,'Transfer active','Wait until the SFTP transfer completes.');event.ignore();return
-        if self.pipe:self.pipe.remove_from_scene();self.pipe=None
+        self.pause_playback();self.detach_snapshot();self.pipe=None
         cache=self.caches.get('xtc')
         if isinstance(cache,RecoveryCache) and any((Path(cache.name)/n).is_file() for n in ('checkpoint.json','completed.json')):self.caches.pop('xtc')
         self.clean_caches();self.clean_itps();self.sftp_session.close()
@@ -1086,7 +1168,7 @@ def main():
     crash_log=None
     try:
         crash_log=(ROOT/'MDStudio-crash.log').open('a',encoding='utf-8')
-        crash_log.write(f'\nMDStudio 0.13.1 startup {time.strftime("%Y-%m-%d %H:%M:%S")}\n');crash_log.flush()
+        crash_log.write(f'\nMDStudio 0.13.3 startup {time.strftime("%Y-%m-%d %H:%M:%S")}\n');crash_log.flush()
         faulthandler.enable(file=crash_log,all_threads=True)
     except OSError:pass
     try:

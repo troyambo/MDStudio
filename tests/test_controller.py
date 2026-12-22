@@ -17,6 +17,9 @@ class TestController(unittest.TestCase):
         from PySide6.QtCore import QSettings
         self.settings_dir=tempfile.TemporaryDirectory(prefix='mdstudio_test_settings_')
         self.w=app.Studio(settings=QSettings(str(Path(self.settings_dir.name)/'settings.ini'),QSettings.Format.IniFormat))
+        # Older visibility regression cases explicitly exercise render-only hiding.
+        self.assertTrue(self.w.visible_analysis.isChecked())
+        self.w.visible_analysis.setChecked(False)
     def tearDown(self):
         self.w.close();self.mock.stop();self.settings_dir.cleanup()
     def test_load_separately_and_preserve(self):
@@ -45,6 +48,44 @@ class TestController(unittest.TestCase):
         w.group_combo.setCurrentText(app.MOL_MODE)
         self.assertEqual(w.styles[1],((1.,0.,0.),4.))
         self.assertEqual(w.pipe.compute(0).particles['Radius'][0],4.)
+
+    def test_color_dialog_transparency_and_style_profiles(self):
+        import numpy as np
+        from PySide6.QtGui import QColor
+        from PySide6.QtWidgets import QColorDialog
+        w=self.w;w.example()
+        w.group_combo.setCurrentText(app.FF_MODE)
+        init=QColor.fromRgbF(.2,.4,.6,.4)
+        with patch.object(QColorDialog,'getColor',return_value=init) as dialog:
+            w.choose_color(1)
+        args=dialog.call_args.args
+        self.assertTrue(args[3]&QColorDialog.ColorDialogOption.ShowAlphaChannel)
+        self.assertTrue(args[3]&QColorDialog.ColorDialogOption.DontUseNativeDialog)
+        self.assertAlmostEqual(args[0].alphaF(),1.)
+        self.assertAlmostEqual(w.styles[1][2],.6,places=4)
+        w.radius_changed(1,4.3);w.apply_style()
+        for frame in (0,2,1):
+            w.slider.setValue(frame)
+            data=w.display_pipe.compute().particles
+            np.testing.assert_allclose(data['Transparency'],[.6,0,0,.6,0,0,0,0,0],atol=1e-4)
+            self.assertAlmostEqual(data['Radius'][0],4.3,places=5)
+        w.smooth.setChecked(True)
+        np.testing.assert_allclose(w.display_pipe.compute().particles['Transparency'],[.6,0,0,.6,0,0,0,0,0],atol=1e-4)
+        w.group_combo.setCurrentText(app.GRO_MODE)
+        self.assertNotIn('Transparency',w.pipe.compute(1).particles)
+        w.group_combo.setCurrentText(app.FF_MODE)
+        self.assertAlmostEqual(w.styles[1][2],.6,places=4)
+        # Cancelling preserves the style, reopening starts with the current opacity.
+        with patch.object(QColorDialog,'getColor',return_value=QColor()) as dialog:
+            w.choose_color(1)
+        self.assertAlmostEqual(dialog.call_args.args[0].alphaF(),.4,places=4)
+        self.assertAlmostEqual(w.styles[1][2],.6,places=4)
+        # Reset opacity and ensure that no particles were deleted by transparency.
+        with patch.object(QColorDialog,'getColor',return_value=QColor.fromRgbF(.2,.4,.6,1.)):
+            w.choose_color(1)
+        w.apply_style()
+        np.testing.assert_array_equal(w.pipe.compute(1).particles['Transparency'],np.zeros(9))
+        self.assertEqual(w.pipe.compute(1).particles.count,9)
 
     def test_default_molecule_color_and_filter(self):
         w=self.w;w.inputs['gro'].setText(str(D/'demo.gro'));w.load_source('gro')
@@ -133,19 +174,64 @@ class TestController(unittest.TestCase):
                 transparent.setChecked(False);self.assertFalse(save.isEnabled())
             dialog.close()
 
-    def test_frame_seek_without_explicit_pipeline_compute(self):
+    def test_frame_seek_publishes_only_complete_snapshot(self):
+        import numpy as np
         w=self.w;w.example()
         self.assertFalse(w.bonds.isChecked());self.assertFalse(w.slider.hasTracking())
-        self.assertIsNone(w.pipe.compute(0).particles.bonds)
-        with patch.object(type(w.pipe),'compute',side_effect=AssertionError('eager computation')):
-            w.slider.setValue(2)
-        self.assertEqual(w.frame_number.value(),2)
-        self.assertEqual(app.ovito.scene.anim.current_frame,2)
-        w.frame_number.setValue(1);self.assertEqual(w.slider.value(),1)
+        source=w.display_pipe
+        self.assertNotIn(w.pipe,app.ovito.scene.pipelines)
+        self.assertEqual(list(app.ovito.scene.pipelines),[source])
+        for frame in (2,1,0,2):
+            w.slider.setValue(frame)
+            self.assertEqual(w.frame_number.value(),frame)
+            self.assertEqual(w.displayed_frame,frame)
+            self.assertIs(w.display_pipe,source)
+            np.testing.assert_allclose(source.compute().particles.positions,w.pipe.compute(frame).particles.positions)
+        # Failure cannot publish an incomplete frame or change the last snapshot.
+        with patch.object(type(w.pipe),'compute',side_effect=RuntimeError('frame failed')):
+            with self.assertRaisesRegex(RuntimeError,'frame failed'):w.frame(1)
+        self.assertEqual(w.slider.value(),2);self.assertEqual(w.displayed_frame,2)
         w.bonds.setChecked(True);w.apply_style()
         self.assertEqual(w.pipe.compute(2).particles.bonds.count,4)
         w.bonds.setChecked(False);w.apply_style()
         self.assertIsNone(w.pipe.compute(2).particles.bonds)
+
+    def test_visible_analysis_and_expression_and_smoothing_snapshot(self):
+        import numpy as np
+        from engine import PARTICLE_INDEX
+        w=self.w;w.visible_analysis.setChecked(True);w.example()
+        w.toggle_type(1,1);w.apply_style()
+        for n in (0,1,2):
+            w.slider.setValue(n)
+            data=w.pipe.compute(n)
+            self.assertEqual(data.particles.count,6)
+            np.testing.assert_array_equal(data.particles['Selection'],[1]*6)
+            np.testing.assert_array_equal(data.particles[PARTICLE_INDEX],np.arange(6))
+            self.assertNotIn('Selection',w.display_pipe.compute().particles)
+        w.params=lambda *args:{'expression':'ParticleType == 1'}
+        w.combo.setCurrentText('Select by expression');w.add_mod()
+        data=w.pipe.compute(2)
+        np.testing.assert_array_equal(data.particles['Selection'],[1,0,0,1,0,0])
+        self.assertIn('Selection',w.display_pipe.compute().particles)
+        w.smooth.setChecked(True)
+        for n in (1,2,0):
+            w.slider.setValue(n)
+            self.assertEqual(list(app.ovito.scene.pipelines),[w.display_pipe])
+            np.testing.assert_allclose(w.display_pipe.compute().particles.positions,w.pipe.compute(n).particles.positions)
+            self.assertEqual(w.display_pipe.compute().particles.count,6)
+        w.group_combo.setCurrentText(app.FF_MODE)
+        self.assertEqual(w.pipe.compute(1).particles.count,6)
+        w.id_field.setText('2');w.apply_id_filter()
+        np.testing.assert_array_equal(w.pipe.compute(1).particles[PARTICLE_INDEX],[3,4,5])
+        w.id_field.setText('3');w.apply_id_filter()
+        self.assertTrue(w.scene_hidden);self.assertIsNone(w.display_pipe)
+        self.assertTrue(w.render_config('Tachyon',(32,32),False)['blank_scene'])
+        w.reset_id_filter()
+        self.assertFalse(w.scene_hidden)
+        w.visible_analysis.setChecked(False);w.apply_style()
+        self.assertEqual(w.pipe.compute(1).particles.count,9)
+        w.visible_analysis.setChecked(True);w.set_all_visible(True)
+        self.assertEqual(w.pipe.compute(1).particles.count,9)
 
     def test_render_defers_partial_final_and_finish(self):
         import tempfile
@@ -299,7 +385,7 @@ class TestController(unittest.TestCase):
         import numpy as np
         w=self.w;w.example();w.bonds.setChecked(True);w.apply_style()
         p=w.pipe
-        self.assertIn(p,app.ovito.scene.pipelines)
+        self.assertIn(w.display_pipe,app.ovito.scene.pipelines)
         with patch.object(type(p),'compute',side_effect=AssertionError('hidden scene evaluated')):
             w.set_all_visible(False)
             self.assertTrue(w.scene_hidden)
@@ -318,8 +404,8 @@ class TestController(unittest.TestCase):
         self.assertEqual(p.compute(2).particles.count,9)
         w.set_all_visible(True)
         self.assertFalse(w.scene_hidden)
-        self.assertIn(p,app.ovito.scene.pipelines)
-        self.assertEqual(app.ovito.scene.anim.current_frame,2)
+        self.assertIn(w.display_pipe,app.ovito.scene.pipelines)
+        self.assertEqual(w.displayed_frame,2)
         self.assertNotIn('Hidden',p.compute(2).particles)
         self.assertTrue(p.compute(2).particles.bonds.vis.enabled)
         self.assertFalse(w.render_config('Tachyon',(64,64),False)['blank_scene'])
@@ -342,7 +428,7 @@ class TestController(unittest.TestCase):
             self.assertIs(w.pipe,old);self.assertNotIn(old,app.ovito.scene.pipelines)
         w.update_frames();self.assertEqual(w.slider.maximum(),2);self.assertTrue(w.scene_hidden)
         self.assertNotIn(w.pipe,app.ovito.scene.pipelines)
-        w.set_all_visible(True);self.assertIn(w.pipe,app.ovito.scene.pipelines)
+        w.set_all_visible(True);self.assertIn(w.display_pipe,app.ovito.scene.pipelines)
 
     def test_real_worker_routes_xtc_from_wrong_slot_and_enables_button_during_transfer(self):
         import io,threading,time,tempfile
