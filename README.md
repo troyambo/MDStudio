@@ -1,14 +1,35 @@
-# MDStudio
-MDStudio is an open-source desktop application for molecular
-dynamics visualization and analysis, built on the official
-[OVITO Python API](https://docs.ovito.org/python/) and PySide6,
-with a particular focus on GROMACS and Martini simulations.
+<p align="center">
+  <img src="assets/mdstudio-readme.png" width="144" alt="MDStudio logo">
+</p>
 
-[Русская инструкция](docs/USER_GUIDE.ru.md) · [Publishing a release](docs/PUBLISHING.ru.md)
+<h1 align="center">MDStudio</h1>
 
-MDStudio is a lightweight, independent desktop application for visualizing and analyzing molecular dynamics trajectories, with a focus on GROMACS and coarse-grained Martini simulations. It uses the free, official OVITO Python API and PySide6. It is not OVITO Pro and does not distribute or bypass proprietary software.
+<p align="center">
+  An open-source desktop application for molecular dynamics visualization and analysis,
+  built on the <a href="https://docs.ovito.org/python/">OVITO Python API</a> and PySide6,
+  with a focus on GROMACS and Martini simulations.
+</p>
 
-![MDStudio application icon](assets/mdstudio.png)
+<p align="center">
+  <a href="#features">Features</a> ·
+  <a href="#install">Installation</a> ·
+  <a href="#quick-start">Quick start</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#license">License</a> ·
+  <a href="#acknowledgements">Acknowledgements</a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/troyambo/MDStudio/releases/download/v0.13.1/MDStudio-0.13.1-Windows.zip"><img src="assets/download-windows.svg" width="245" alt="Download MDStudio for Windows 10 / 11 (ZIP)"></a>
+  <a href="https://github.com/troyambo/MDStudio/releases/download/v0.13.1/MDStudio-0.13.1-Linux.tar.gz"><img src="assets/download-linux.svg" width="245" alt="Download MDStudio for Linux (TAR.GZ)"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/troyambo/MDStudio/releases/latest">All release assets</a> ·
+  <a href="docs/USER_GUIDE.ru.md">Русская инструкция</a>
+</p>
+
+<p align="center"><sub>Version 0.13.1 · Python 3.12 (64-bit) and internet access required for installation.</sub></p>
 
 ## Features
 
@@ -30,7 +51,7 @@ Requirements: 64-bit Python 3.12, a supported desktop environment and GPU driver
 ### Windows 10 / 11 (x64)
 
 1. Install [Python 3.12 for Windows](https://www.python.org/downloads/windows/) (64-bit, enable the Python launcher).
-2. Download the release ZIP or clone the repository. Extract into a **permanent writable folder**; do not run scripts inside a ZIP.
+2. [Download the Windows ZIP](https://github.com/troyambo/MDStudio/releases/download/v0.13.1/MDStudio-0.13.1-Windows.zip) or clone the repository. Extract into a **permanent writable folder**; do not run scripts inside a ZIP.
 3. Double-click **`install.bat`**. It installs the dependencies, runs tests, and creates **MDStudio** shortcuts on your desktop and in the Start menu.
 4. Start MDStudio from its icon. Alternatively, double-click `run.bat`.
 
@@ -53,7 +74,7 @@ sudo apt update
 sudo apt install python3.12 python3.12-venv libxcb-cursor0 libgl1 libvulkan1
 ```
 
-Extract or clone to a **permanent writable folder**, then from that folder:
+[Download the Linux archive](https://github.com/troyambo/MDStudio/releases/download/v0.13.1/MDStudio-0.13.1-Linux.tar.gz) or clone the repository. Extract into a **permanent writable folder**, then from that folder:
 
 ```bash
 chmod +x install.sh run.sh
@@ -83,6 +104,8 @@ Then delete the application folder **only if you no longer need it**. Local pref
 For exact SSH setup, topology limitations, controls and troubleshooting, see the [Russian guide](docs/USER_GUIDE.ru.md).
 
 ## Development
+
+[Publishing a release](docs/PUBLISHING.ru.md)
 
 ```bash
 python3.12 -m venv .venv

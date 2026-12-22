@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="245" height="76" viewBox="0 0 245 76" role="img" aria-label="Download MDStudio for Linux">
+  <rect x="1" y="1" width="243" height="74" rx="8" fill="#fff" stroke="#d0d7de" stroke-width="1.5"/>
+  <g stroke="#2879bd" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" fill="none"><rect x="16" y="22" width="35" height="32" rx="4"/><path d="m22 33 6 5-6 5m11 0h10"/></g>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#24292f"><text x="64" y="31" font-size="17" font-weight="600">Linux</text><text x="64" y="50" font-size="11.5" fill="#57606a">x86_64 · TAR.GZ</text></g>
+  <g stroke="#e57e25" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M219 24v18m-6-6 6 6 6-6m-15 12h18"/></g>
+</svg>

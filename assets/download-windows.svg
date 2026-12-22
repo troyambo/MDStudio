@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="245" height="76" viewBox="0 0 245 76" role="img" aria-label="Download MDStudio for Windows">
+  <rect x="1" y="1" width="243" height="74" rx="8" fill="#fff" stroke="#d0d7de" stroke-width="1.5"/>
+  <g fill="#2879bd"><path d="M17 23l14-2v15H17zM34 20l16-2v18H34zM17 39h14v15l-14-2zM34 39h16v18l-16-2z"/></g>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#24292f"><text x="64" y="31" font-size="17" font-weight="600">Windows</text><text x="64" y="50" font-size="11.5" fill="#57606a">10 / 11 · ZIP</text></g>
+  <g stroke="#e57e25" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M219 24v18m-6-6 6 6 6-6m-15 12h18"/></g>
+</svg>
