@@ -21,6 +21,8 @@ MDStudio is a lightweight, independent desktop application for visualizing and a
 
 **Status:** research prototype, version 0.13.1. Native graphics, performance and renderer availability depend on the operating system and GPU. GROMACS topology support covers common molecular models; complex preprocessor expressions and special interactions may require an externally processed topology. Always verify that GRO and XTC have identical particle order.
 
+![MDStudio Interface](assets/MDS_Interface.png)
+
 ## Install
 
 Requirements: 64-bit Python 3.12, a supported desktop environment and GPU drivers (Vulkan support), internet access to install Python dependencies, and enough disk space for the XTC cache. The installer creates a local virtual environment and downloads dependencies from PyPI; no OVITO Pro installation or license is required.
