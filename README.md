@@ -1,4 +1,8 @@
 # MDStudio
+MDStudio is an open-source desktop application for molecular
+dynamics visualization and analysis, built on the official
+[OVITO Python API](https://docs.ovito.org/python/) and PySide6,
+with a particular focus on GROMACS and Martini simulations.
 
 [Русская инструкция](docs/USER_GUIDE.ru.md) · [Publishing a release](docs/PUBLISHING.ru.md)
 
@@ -92,3 +96,20 @@ Please do not attach SSH private keys, credentials, real trajectories or other c
 ## License
 
 MDStudio's original source code and synthetic examples are provided under the [MIT License](LICENSE). External dependencies retain their own licenses: the free [OVITO Python package](https://docs.ovito.org/licenses/index.html) (MIT), PySide6/Qt (LGPL/GPL/commercial options), NumPy, Paramiko and imageio-ffmpeg. The repository does not bundle those dependencies or their binaries, and does not provide any license for OVITO Pro. See [THIRD_PARTY.md](THIRD_PARTY.md).
+
+
+## Acknowledgements
+
+MDStudio relies on the OVITO Python module developed by
+Alexander Stukowski and the OVITO development team.
+
+The core visualization and particle analysis capabilities
+are provided by OVITO, while MDStudio implements a dedicated
+graphical interface and GROMACS-oriented workflows.
+
+MDStudio is an independent project and is not affiliated
+with or endorsed by OVITO GmbH.
+
+- Official website: https://www.ovito.org/
+- Python API: https://docs.ovito.org/python/
+- OVITO source code: https://gitlab.com/stuko/ovito/
