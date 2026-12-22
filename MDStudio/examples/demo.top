@@ -1,0 +1,6 @@
+#include "beads.itp"
+[ system ]
+Synthetic visualization demo
+[ molecules ]
+SURF 2
+WATER 3

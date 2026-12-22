@@ -1,0 +1,76 @@
+test_background_download_keeps_scene_until_explicit_update (test_controller.TestController.test_background_download_keeps_scene_until_explicit_update) ... ok
+test_cancel_candidate_modifier_retains_scene (test_controller.TestController.test_cancel_candidate_modifier_retains_scene) ... ok
+test_completed_cache_offers_resume (test_controller.TestController.test_completed_cache_offers_resume) ... ok
+test_cross_mode_visibility_and_mixed_group (test_controller.TestController.test_cross_mode_visibility_and_mixed_group) ... ok
+test_default_molecule_color_and_filter (test_controller.TestController.test_default_molecule_color_and_filter) ... ok
+test_failed_first_auto_import_keeps_manual_retry_available (test_controller.TestController.test_failed_first_auto_import_keeps_manual_retry_available) ... ok
+test_frame_seek_without_explicit_pipeline_compute (test_controller.TestController.test_frame_seek_without_explicit_pipeline_compute) ... ok
+test_hide_all_detaches_and_skips_render (test_controller.TestController.test_hide_all_detaches_and_skips_render) ... ok
+test_hide_all_pauses_live_indexing (test_controller.TestController.test_hide_all_pauses_live_indexing) ... ok
+test_load_separately_and_preserve (test_controller.TestController.test_load_separately_and_preserve) ... ok
+test_nested_qt_events_during_xtc_load_cannot_reenter_scene (test_controller.TestController.test_nested_qt_events_during_xtc_load_cannot_reenter_scene) ... This plugin does not support propagateSizeHints()
+ok
+test_no_preliminary_updates_after_smoothing_or_reload (test_controller.TestController.test_no_preliminary_updates_after_smoothing_or_reload) ... ok
+test_preview_and_render_dialog (test_controller.TestController.test_preview_and_render_dialog) ... This plugin does not support propagateSizeHints()
+ok
+test_progressive_ui_preserves_style_and_frame (test_controller.TestController.test_progressive_ui_preserves_style_and_frame) ... ok
+test_real_worker_routes_xtc_from_wrong_slot_and_enables_button_during_transfer (test_controller.TestController.test_real_worker_routes_xtc_from_wrong_slot_and_enables_button_during_transfer) ... ok
+test_recent_paths_playback_and_smoothing (test_controller.TestController.test_recent_paths_playback_and_smoothing) ... ok
+test_render_defers_partial_final_and_finish (test_controller.TestController.test_render_defers_partial_final_and_finish) ... This plugin does not support propagateSizeHints()
+ok
+test_render_save_folder_and_alpha_toggle (test_controller.TestController.test_render_save_folder_and_alpha_toggle) ... This plugin does not support propagateSizeHints()
+ok
+test_resume_reuses_same_cache_without_deleting (test_controller.TestController.test_resume_reuses_same_cache_without_deleting) ... ok
+test_scene_lock_released_after_import_error (test_controller.TestController.test_scene_lock_released_after_import_error) ... ok
+test_stop_download_button_cancels_real_worker_and_preserves_checkpoint (test_controller.TestController.test_stop_download_button_cancels_real_worker_and_preserves_checkpoint) ... ok
+test_switch_appearance_modes_keep_per_mode_styles (test_controller.TestController.test_switch_appearance_modes_keep_per_mode_styles) ... ok
+test_groups_and_style_per_bead (test_engine.TestBeadGroups.test_groups_and_style_per_bead) ... ok
+test_reuse_trajectory (test_engine.TestBeadGroups.test_reuse_trajectory) ... ok
+test_long_trajectory_direct_random_access (test_engine.TestDynamicBonds.test_long_trajectory_direct_random_access) ... ok
+test_on_demand_and_boundary_mask (test_engine.TestDynamicBonds.test_on_demand_and_boundary_mask) ... ok
+test_recompute_after_motion_and_distance_guard (test_engine.TestDynamicBonds.test_recompute_after_motion_and_distance_guard) ... ok
+test_existing_hidden_preserved (test_engine.TestHiddenLayers.test_existing_hidden_preserved) ... ok
+test_hidden_not_deleted (test_engine.TestHiddenLayers.test_hidden_not_deleted) ... ok
+test_include_override (test_engine.TestManualInclude.test_include_override) ... ok
+test_gro_residue_groups_top_types_and_id_filter (test_engine.TestMoleculeAppearance.test_gro_residue_groups_top_types_and_id_filter) ... ok
+test_invalid_ids (test_engine.TestMoleculeAppearance.test_invalid_ids) ... ok
+test_all_modifiers (test_engine.TestOVITO.test_all_modifiers) ... ok
+test_render_classes (test_engine.TestOVITO.test_render_classes) ... ok
+test_style (test_engine.TestOVITO.test_style) ... ok
+test_trajectory (test_engine.TestOVITO.test_trajectory) ... ok
+test_composition (test_engine.TestTopology.test_composition) ... ok
+test_macros (test_engine.TestTopology.test_macros) ... ok
+test_max (test_engine.TestTopology.test_max) ... ok
+test_menu_entry_with_spaces_and_uninstall (test_launcher.TestDesktopEntry.test_menu_entry_with_spaces_and_uninstall) ... ok
+test_percent_is_literal (test_launcher.TestDesktopEntry.test_percent_is_literal) ... ok
+test_partial_and_legacy_cache (test_recovery.TestRecovery.test_partial_and_legacy_cache) ... ok
+test_recover_completed_chunks_and_validate (test_recovery.TestRecovery.test_recover_completed_chunks_and_validate) ... ok
+test_suggest_nearby_only_with_confirmation (test_remote.TestMissingInclude.test_suggest_nearby_only_with_confirmation) ... ok
+test_connection_reuse (test_remote.TestNestedRemote.test_connection_reuse) ... ok
+test_explicit_forcefield_dir_fallback (test_remote.TestNestedRemote.test_explicit_forcefield_dir_fallback) ... ok
+test_relative_nested_and_no_stat_open_duplicates (test_remote.TestNestedRemote.test_relative_nested_and_no_stat_open_duplicates) ... ok
+test_fetch_with_mock_sftp (test_remote.TestRemote.test_fetch_with_mock_sftp) ... ok
+test_no_password_url (test_remote.TestURLs.test_no_password_url) ... ok
+test_url (test_remote.TestURLs.test_url) ... ok
+test_alpha_and_background (test_render_export.TestRenderExport.test_alpha_and_background) ... ok
+test_gif_mp4_and_cancellation (test_render_export.TestRenderExport.test_gif_mp4_and_cancellation) ... ok
+test_numbering_and_never_overwrite (test_render_export.TestRenderExport.test_numbering_and_never_overwrite) ... ok
+test_child_failure_and_cancel (test_render_job.TestIsolatedRender.test_child_failure_and_cancel) ... ok
+test_reconstruct_snapshot (test_render_job.TestIsolatedRender.test_reconstruct_snapshot) ... ok
+test_cancel_mid_frame_flushes_only_complete_frames (test_stream.TestStream.test_cancel_mid_frame_flushes_only_complete_frames) ... ok
+test_completed_snapshot_can_grow_and_incomplete_tail_is_saved (test_stream.TestStream.test_completed_snapshot_can_grow_and_incomplete_tail_is_saved) ... ok
+test_compressed_and_uncompressed (test_stream.TestStream.test_compressed_and_uncompressed) ... ok
+test_interrupted_transfer_then_resume_manifest (test_stream.TestStream.test_interrupted_transfer_then_resume_manifest) ... ok
+test_resume_compressed_checkpoint (test_stream.TestStream.test_resume_compressed_checkpoint) ... ok
+test_resume_only_suffix_and_check_identity (test_stream.TestStream.test_resume_only_suffix_and_check_identity) ... ok
+test_truncated_and_wrong_atom_count (test_stream.TestStream.test_truncated_and_wrong_atom_count) ... ok
+
+----------------------------------------------------------------------
+Ran 62 tests in 3.261s
+
+OK
+Installed. Launch MDStudio from the application menu or run ./run.sh
+
+Clean Linux installation in a fresh Python 3.12 virtual environment: succeeded.
+62 tests passed; freedesktop menu entry validated with desktop-file-validate.
+Windows shortcut creation and native GPU viewport not tested in this environment.

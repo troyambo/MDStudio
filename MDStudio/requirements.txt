@@ -1,0 +1,6 @@
+ovito==3.17.2
+PySide6-Essentials==6.12.1
+paramiko==5.1.0
+numpy>=2,<3
+
+imageio-ffmpeg==0.6.0
